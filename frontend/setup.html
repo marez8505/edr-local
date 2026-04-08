@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EDR Local — First-Run Setup</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    body { background: var(--bg-primary); }
+    .auth-page::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse at 50% 0%, rgba(0,212,170,0.07) 0%, transparent 65%);
+      pointer-events: none;
+    }
+    .grid-bg {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0.04;
+      background-image:
+        linear-gradient(var(--border-color) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border-color) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+    .setup-step {
+      background: rgba(0,212,170,0.06);
+      border: 1px solid rgba(0,212,170,0.2);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 20px;
+    }
+    .setup-step strong { color: var(--accent); }
+    .req-list {
+      list-style: none;
+      margin: 0; padding: 0;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+    .req-list li::before { content: '• '; color: var(--accent); }
+    .strength-bar { height: 3px; background: var(--border-color); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+    .strength-fill { height: 100%; border-radius: 2px; transition: width 0.3s ease, background 0.3s ease; width: 0%; }
+  </style>
+</head>
+<body>
+  <div class="grid-bg"></div>
+  <div class="auth-page">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <svg width="52" height="60" viewBox="0 0 52 60" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="EDR Local Logo">
+          <path d="M26 2L4 10V28C4 40.5 14 51 26 58C38 51 48 40.5 48 28V10L26 2Z"
+                stroke="#00d4aa" stroke-width="2" fill="rgba(0,212,170,0.06)"/>
+          <path d="M17 30L23 36L35 24" stroke="#00d4aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="26" cy="28" r="2" fill="#00d4aa" opacity="0.6"/>
+        </svg>
+        <div>
+          <div class="logo-text">EDR LOCAL</div>
+          <div class="logo-sub">First-Run Setup</div>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <strong>Welcome.</strong> Set a local password to secure this instance.
+        No data is sent anywhere — all monitoring is local only.
+        <ul class="req-list">
+          <li>Minimum 8 characters</li>
+          <li>Used only for local dashboard access</li>
+          <li>Stored as bcrypt hash in local SQLite DB</li>
+        </ul>
+      </div>
+
+      <form class="auth-form" id="setup-form" autocomplete="off">
+        <div id="setup-error" class="auth-error"></div>
+
+        <div class="form-group">
+          <label for="password">Create Password</label>
+          <input
+            type="password"
+            id="password"
+            class="form-input"
+            placeholder="Minimum 8 characters"
+            autocomplete="new-password"
+            required
+            autofocus
+          />
+          <div class="strength-bar"><div class="strength-fill" id="strength-fill"></div></div>
+        </div>
+
+        <div class="form-group">
+          <label for="confirm">Confirm Password</label>
+          <input
+            type="password"
+            id="confirm"
+            class="form-input"
+            placeholder="Repeat your password"
+            autocomplete="new-password"
+            required
+          />
+        </div>
+
+        <button type="submit" class="auth-btn" id="setup-btn">
+          Initialize EDR
+        </button>
+      </form>
+
+      <p class="auth-note">This password cannot be recovered. Store it safely.</p>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('setup-form');
+    const errorEl = document.getElementById('setup-error');
+    const btn = document.getElementById('setup-btn');
+    const pwInput = document.getElementById('password');
+    const strengthFill = document.getElementById('strength-fill');
+
+    // Redirect if already configured
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/status');
+        const data = await res.json();
+        if (data.configured) window.location.href = '/login';
+        if (data.authenticated) window.location.href = '/';
+      } catch {}
+    })();
+
+    // Password strength indicator
+    pwInput.addEventListener('input', () => {
+      const pw = pwInput.value;
+      let score = 0;
+      if (pw.length >= 8)  score++;
+      if (pw.length >= 12) score++;
+      if (/[A-Z]/.test(pw)) score++;
+      if (/[0-9]/.test(pw)) score++;
+      if (/[^A-Za-z0-9]/.test(pw)) score++;
+
+      const pct = (score / 5) * 100;
+      const colors = ['', '#ff2d55', '#ff6b35', '#ffcc00', '#00d4aa', '#00d4aa'];
+      strengthFill.style.width = pct + '%';
+      strengthFill.style.background = colors[score] || '';
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const password = pwInput.value;
+      const confirm = document.getElementById('confirm').value;
+      errorEl.classList.remove('show');
+
+      if (password.length < 8) {
+        errorEl.textContent = 'Password must be at least 8 characters.';
+        errorEl.classList.add('show');
+        return;
+      }
+      if (password !== confirm) {
+        errorEl.textContent = 'Passwords do not match.';
+        errorEl.classList.add('show');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Initializing…';
+
+      try {
+        const res = await fetch('/api/auth/setup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password, confirm }),
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          window.location.href = data.redirect || '/';
+        } else {
+          errorEl.textContent = data.error || 'Setup failed.';
+          errorEl.classList.add('show');
+        }
+      } catch (err) {
+        errorEl.textContent = 'Network error. Is the server running?';
+        errorEl.classList.add('show');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Initialize EDR';
+      }
+    });
+  </script>
+</body>
+</html>

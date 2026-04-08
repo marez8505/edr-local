@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EDR Local — Login</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    /* Extra auth-specific decorations */
+    body { background: var(--bg-primary); }
+    .auth-page::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse at 50% 0%, rgba(0,212,170,0.06) 0%, transparent 65%);
+      pointer-events: none;
+    }
+    .grid-bg {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0.04;
+      background-image:
+        linear-gradient(var(--border-color) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border-color) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+  </style>
+</head>
+<body>
+  <div class="grid-bg"></div>
+  <div class="auth-page">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <!-- Shield SVG Logo -->
+        <svg width="52" height="60" viewBox="0 0 52 60" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="EDR Local Logo">
+          <path d="M26 2L4 10V28C4 40.5 14 51 26 58C38 51 48 40.5 48 28V10L26 2Z"
+                stroke="#00d4aa" stroke-width="2" fill="rgba(0,212,170,0.06)"/>
+          <path d="M17 30L23 36L35 24" stroke="#00d4aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="26" cy="28" r="2" fill="#00d4aa" opacity="0.6"/>
+        </svg>
+        <div>
+          <div class="logo-text">EDR LOCAL</div>
+          <div class="logo-sub">Endpoint Detection &amp; Response</div>
+        </div>
+      </div>
+
+      <form class="auth-form" id="login-form" autocomplete="off">
+        <div id="login-error" class="auth-error"></div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input
+            type="password"
+            id="password"
+            class="form-input"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+            required
+            autofocus
+          />
+        </div>
+
+        <button type="submit" class="auth-btn" id="login-btn">
+          Authenticate
+        </button>
+      </form>
+
+      <p class="auth-note">Access restricted to localhost only.</p>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('login-form');
+    const errorEl = document.getElementById('login-error');
+    const btn = document.getElementById('login-btn');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const password = document.getElementById('password').value;
+      if (!password) return;
+
+      btn.disabled = true;
+      btn.textContent = 'Authenticating…';
+      errorEl.classList.remove('show');
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password }),
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          window.location.href = data.redirect || '/';
+        } else {
+          errorEl.textContent = data.error || 'Authentication failed.';
+          errorEl.classList.add('show');
+          document.getElementById('password').value = '';
+          document.getElementById('password').focus();
+        }
+      } catch (err) {
+        errorEl.textContent = 'Network error. Is the server running?';
+        errorEl.classList.add('show');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Authenticate';
+      }
+    });
+
+    // Check if we should redirect to setup
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/status');
+        const data = await res.json();
+        if (!data.configured) window.location.href = '/setup';
+        if (data.authenticated) window.location.href = '/';
+      } catch {}
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EDR Local — Dashboard</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+
+<div id="app">
+  <!-- ===== NAVBAR ===== -->
+  <nav class="navbar">
+    <a class="navbar-brand" href="/" aria-label="EDR Local Home">
+      <svg width="26" height="30" viewBox="0 0 52 60" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M26 2L4 10V28C4 40.5 14 51 26 58C38 51 48 40.5 48 28V10L26 2Z"
+              stroke="#00d4aa" stroke-width="2" fill="rgba(0,212,170,0.1)"/>
+        <path d="M17 30L23 36L35 24" stroke="#00d4aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <div class="logo-text">EDR LOCAL</div>
+        <div class="logo-sub" style="font-size:9px;color:var(--text-muted);letter-spacing:.12em">ENDPOINT DETECTION</div>
+      </div>
+    </a>
+
+    <nav class="navbar-nav" role="navigation" aria-label="Main navigation">
+      <a class="nav-link active" href="#" data-view="dashboard" id="nav-dashboard">
+        <span class="nav-icon">⬡</span> Dashboard
+      </a>
+      <a class="nav-link" href="#" data-view="processes" id="nav-processes">
+        <span class="nav-icon">⚙</span> Processes
+      </a>
+      <a class="nav-link" href="#" data-view="network" id="nav-network">
+        <span class="nav-icon">⬡</span> Network
+      </a>
+      <a class="nav-link" href="#" data-view="files" id="nav-files">
+        <span class="nav-icon">📁</span> Files
+      </a>
+      <a class="nav-link" href="#" data-view="alerts" id="nav-alerts">
+        <span class="nav-icon">⚠</span> Alerts
+        <span class="alert-badge" id="alert-badge">0</span>
+      </a>
+      <a class="nav-link" href="#" data-view="ioc" id="nav-ioc">
+        <span class="nav-icon">🎯</span> IOC
+      </a>
+    </nav>
+
+    <div class="navbar-right">
+      <div class="ws-status" id="ws-status" title="WebSocket connection status">
+        <div class="ws-dot connecting" id="ws-dot"></div>
+        <span id="ws-label">Connecting…</span>
+      </div>
+      <button class="btn-logout" id="logout-btn" type="button">
+        ⏏ Logout
+      </button>
+    </div>
+  </nav>
+
+  <!-- ===== CONTENT AREA ===== -->
+  <main class="content-area" id="content-area" role="main">
+
+    <!-- ============================================================
+         DASHBOARD VIEW
+         ============================================================ -->
+    <section class="view active" id="view-dashboard" aria-label="Dashboard">
+      <div class="view-header">
+        <h1 class="view-title"><span class="title-icon">⬡</span> Dashboard</h1>
+        <div class="flex gap-8">
+          <span class="text-muted" style="font-family:var(--font-mono);font-size:11px" id="dash-hostname"></span>
+          <span class="text-muted" style="font-family:var(--font-mono);font-size:11px" id="dash-platform"></span>
+        </div>
+      </div>
+
+      <!-- Alert severity stat cards -->
+      <div class="stat-grid" id="stat-grid">
+        <div class="stat-card critical">
+          <div class="stat-label">Critical Alerts</div>
+          <div class="stat-value" id="stat-critical">—</div>
+          <div class="stat-sub">Unacknowledged</div>
+        </div>
+        <div class="stat-card high">
+          <div class="stat-label">High Alerts</div>
+          <div class="stat-value" id="stat-high">—</div>
+          <div class="stat-sub">Unacknowledged</div>
+        </div>
+        <div class="stat-card medium">
+          <div class="stat-label">Medium Alerts</div>
+          <div class="stat-value" id="stat-medium">—</div>
+          <div class="stat-sub">Unacknowledged</div>
+        </div>
+        <div class="stat-card low">
+          <div class="stat-label">Low / Info</div>
+          <div class="stat-value" id="stat-low">—</div>
+          <div class="stat-sub">Unacknowledged</div>
+        </div>
+      </div>
+
+      <!-- System resource gauges -->
+      <div class="gauge-grid" id="gauge-grid">
+        <div class="gauge-card">
+          <div class="gauge-label">CPU Usage <span class="gauge-percent" id="gauge-cpu">—</span></div>
+          <div class="gauge-bar"><div class="gauge-fill" id="gauge-cpu-bar" style="width:0%"></div></div>
+          <div class="gauge-detail" id="gauge-cpu-detail"></div>
+        </div>
+        <div class="gauge-card">
+          <div class="gauge-label">Memory <span class="gauge-percent" id="gauge-mem">—</span></div>
+          <div class="gauge-bar"><div class="gauge-fill" id="gauge-mem-bar" style="width:0%"></div></div>
+          <div class="gauge-detail" id="gauge-mem-detail"></div>
+        </div>
+        <div class="gauge-card">
+          <div class="gauge-label">Disk Usage <span class="gauge-percent" id="gauge-disk">—</span></div>
+          <div class="gauge-bar"><div class="gauge-fill" id="gauge-disk-bar" style="width:0%"></div></div>
+          <div class="gauge-detail" id="gauge-disk-detail"></div>
+        </div>
+        <div class="gauge-card">
+          <div class="gauge-label">System Uptime</div>
+          <div class="gauge-percent" id="gauge-uptime" style="font-size:12px;margin-top:6px">—</div>
+          <div class="gauge-detail" id="gauge-boot">Boot time: —</div>
+        </div>
+      </div>
+
+      <!-- Recent feeds grid -->
+      <div class="dashboard-grid">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Recent Alerts</span>
+            <a href="#" class="text-accent" style="font-size:12px" data-view="alerts">View All</a>
+          </div>
+          <div id="recent-alerts-feed"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Recent Processes</span>
+            <a href="#" class="text-accent" style="font-size:12px" data-view="processes">View All</a>
+          </div>
+          <div id="recent-processes-feed"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Recent Network Events</span>
+            <a href="#" class="text-accent" style="font-size:12px" data-view="network">View All</a>
+          </div>
+          <div id="recent-network-feed"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Event Totals</span>
+          </div>
+          <div id="event-totals">
+            <div style="display:flex;flex-direction:column;gap:12px;padding:4px 0">
+              <div class="flex items-center gap-12">
+                <span class="text-muted" style="font-size:12px;min-width:120px">Process Events</span>
+                <span class="mono text-accent" id="total-proc-events">—</span>
+              </div>
+              <div class="flex items-center gap-12">
+                <span class="text-muted" style="font-size:12px;min-width:120px">Network Events</span>
+                <span class="mono text-accent" id="total-net-events">—</span>
+              </div>
+              <div class="flex items-center gap-12">
+                <span class="text-muted" style="font-size:12px;min-width:120px">File Events</span>
+                <span class="mono text-accent" id="total-file-events">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         PROCESSES VIEW
+         ============================================================ -->
+    <section class="view" id="view-processes" aria-label="Processes">
+      <div class="view-header">
+        <h1 class="view-title"><span class="title-icon">⚙</span> Running Processes</h1>
+        <button class="btn btn-outline" id="proc-refresh-btn">↻ Refresh</button>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" class="search-input" id="proc-search" placeholder="Search by name, user, PID…" />
+        <label class="toggle-label">
+          <input type="checkbox" id="proc-suspicious-only" /> Suspicious only
+        </label>
+        <span class="text-muted" style="font-size:12px;margin-left:auto" id="proc-count"></span>
+      </div>
+
+      <div class="table-wrap">
+        <table id="proc-table">
+          <thead>
+            <tr>
+              <th class="sortable" data-col="pid">PID <span class="sort-arrow"></span></th>
+              <th class="sortable" data-col="name">Name <span class="sort-arrow"></span></th>
+              <th class="sortable" data-col="user">User <span class="sort-arrow"></span></th>
+              <th class="sortable sort-desc" data-col="cpu_percent">CPU% <span class="sort-arrow"></span></th>
+              <th class="sortable" data-col="memory_mb">Mem MB <span class="sort-arrow"></span></th>
+              <th>Status</th>
+              <th>Executable</th>
+              <th>Threat</th>
+            </tr>
+          </thead>
+          <tbody id="proc-tbody">
+            <tr class="loading-row"><td colspan="8"><span class="spinner"></span>Loading processes…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Process Event Feed -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-header">
+          <span class="card-title">Real-time Process Events</span>
+          <button class="btn btn-outline btn-sm" id="proc-feed-clear">Clear</button>
+        </div>
+        <div id="proc-event-feed" style="max-height:200px;overflow-y:auto"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         NETWORK VIEW
+         ============================================================ -->
+    <section class="view" id="view-network" aria-label="Network">
+      <div class="view-header">
+        <h1 class="view-title"><span class="title-icon">⬡</span> Network Connections</h1>
+        <button class="btn btn-outline" id="net-refresh-btn">↻ Refresh</button>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" class="search-input" id="net-search" placeholder="Search by process, IP, port…" />
+        <select class="filter-select" id="net-status-filter">
+          <option value="">All Statuses</option>
+          <option value="ESTABLISHED">ESTABLISHED</option>
+          <option value="LISTEN">LISTEN</option>
+          <option value="CLOSE_WAIT">CLOSE_WAIT</option>
+          <option value="TIME_WAIT">TIME_WAIT</option>
+          <option value="SYN_SENT">SYN_SENT</option>
+        </select>
+        <label class="toggle-label">
+          <input type="checkbox" id="net-suspicious-only" /> Suspicious only
+        </label>
+        <span class="text-muted" style="font-size:12px;margin-left:auto" id="net-count"></span>
+      </div>
+
+      <div class="table-wrap">
+        <table id="net-table">
+          <thead>
+            <tr>
+              <th>PID</th>
+              <th>Process</th>
+              <th>Local Address</th>
+              <th>Remote Address</th>
+              <th>Status</th>
+              <th>Proto</th>
+              <th>Threat</th>
+            </tr>
+          </thead>
+          <tbody id="net-tbody">
+            <tr class="loading-row"><td colspan="7"><span class="spinner"></span>Loading connections…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Network Event Feed -->
+      <div class="card" style="margin-top:16px">
+        <div class="card-header">
+          <span class="card-title">Real-time Connection Events</span>
+          <button class="btn btn-outline btn-sm" id="net-feed-clear">Clear</button>
+        </div>
+        <div id="net-event-feed" style="max-height:200px;overflow-y:auto"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         FILES VIEW
+         ============================================================ -->
+    <section class="view" id="view-files" aria-label="File Events">
+      <div class="view-header">
+        <h1 class="view-title"><span class="title-icon">📁</span> File System Events</h1>
+        <button class="btn btn-outline" id="files-refresh-btn">↻ Refresh</button>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" class="search-input" id="files-search" placeholder="Search by path, hash…" />
+        <select class="filter-select" id="files-type-filter">
+          <option value="">All Types</option>
+          <option value="created">Created</option>
+          <option value="modified">Modified</option>
+          <option value="deleted">Deleted</option>
+          <option value="moved">Moved</option>
+        </select>
+        <label class="toggle-label">
+          <input type="checkbox" id="files-suspicious-only" /> Suspicious only
+        </label>
+        <span class="text-muted" style="font-size:12px;margin-left:auto" id="files-count"></span>
+      </div>
+
+      <div class="table-wrap">
+        <table id="files-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Type</th>
+              <th>Path</th>
+              <th>Size</th>
+              <th>MD5 Hash</th>
+              <th>Threat</th>
+            </tr>
+          </thead>
+          <tbody id="files-tbody">
+            <tr class="loading-row"><td colspan="6"><span class="spinner"></span>Loading file events…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         ALERTS VIEW
+         ============================================================ -->
+    <section class="view" id="view-alerts" aria-label="Alerts">
+      <div class="view-header">
+        <h1 class="view-title"><span class="title-icon">⚠</span> Security Alerts</h1>
+        <div class="flex gap-8">
+          <button class="btn btn-outline" id="alerts-refresh-btn">↻ Refresh</button>
+          <button class="btn btn-danger" id="alerts-clear-btn">🗑 Clear Acknowledged</button>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <select class="filter-select" id="alerts-severity-filter">
+          <option value="">All Severities</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+          <option value="info">Info</option>
+        </select>
+        <select class="filter-select" id="alerts-ack-filter">
+          <option value="">All Statuses</option>
+          <option value="false">Unacknowledged</option>
+          <option value="true">Acknowledged</option>
+        </select>
+        <label class="toggle-label">
+          <input type="checkbox" id="alerts-sound" /> Sound on critical
+        </label>
+        <span class="text-muted" style="font-size:12px;margin-left:auto" id="alerts-count"></span>
+      </div>
+
+      <div class="table-wrap">
+        <table id="alerts-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Severity</th>
+              <th>Category</th>
+              <th>Title</th>
+              <th>Message</th>
+              <th>Source</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="alerts-tbody">
+            <tr class="loading-row"><td colspan="8"><span class="spinner"></span>Loading alerts…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         IOC VIEW
+         ============================================================ -->
+    <section class="view" id="view-ioc" aria-label="IOC Management">
+      <div class="view-header">
+        <h1 class="view-title"><span class="title-icon">🎯</span> IOC Management</h1>
+      </div>
+
+      <!-- Add IOC Form -->
+      <div class="ioc-form">
+        <div class="card-title" style="margin-bottom:14px">Add Indicator of Compromise</div>
+        <div id="ioc-add-error" class="auth-error" style="margin-bottom:12px"></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="ioc-type">IOC Type</label>
+            <select class="form-input filter-select" id="ioc-type">
+              <option value="process_name">process_name — Suspicious executable name</option>
+              <option value="ip">ip — Malicious IP address</option>
+              <option value="port">port — Suspicious destination port</option>
+              <option value="path_keyword">path_keyword — Suspicious path keyword</option>
+              <option value="hash">hash — Known-bad MD5 file hash</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="ioc-value">Value</label>
+            <input type="text" id="ioc-value" class="form-input" placeholder="e.g. mimikatz, 4444, 192.168.1.1" />
+          </div>
+          <div class="form-group" style="flex:2">
+            <label for="ioc-desc">Description</label>
+            <input type="text" id="ioc-desc" class="form-input" placeholder="Brief description of this indicator" />
+          </div>
+        </div>
+        <button class="btn btn-primary" id="ioc-add-btn">+ Add IOC</button>
+      </div>
+
+      <!-- IOC legend -->
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-header"><span class="card-title">IOC Type Reference</span></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;font-size:12px">
+          <div><span class="badge badge-info">process_name</span><span class="text-muted" style="margin-left:8px">Matches process exe/name</span></div>
+          <div><span class="badge badge-high">ip</span><span class="text-muted" style="margin-left:8px">Remote IP blocklist</span></div>
+          <div><span class="badge badge-medium">port</span><span class="text-muted" style="margin-left:8px">Remote port watch</span></div>
+          <div><span class="badge badge-low">path_keyword</span><span class="text-muted" style="margin-left:8px">Substring in file/exe path</span></div>
+          <div><span class="badge badge-critical">hash</span><span class="text-muted" style="margin-left:8px">MD5 hash of known-bad file</span></div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="ioc-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Type</th>
+              <th>Value</th>
+              <th>Description</th>
+              <th>Added</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="ioc-tbody">
+            <tr class="loading-row"><td colspan="6"><span class="spinner"></span>Loading IOCs…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main><!-- /content-area -->
+</div><!-- /app -->
+
+<!-- Toast container -->
+<div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+<!-- SocketIO client -->
+<script src="/socket.io/socket.io.js"></script>
+
+<!-- Application JS modules -->
+<script src="/js/app.js"></script>
+<script src="/js/dashboard.js"></script>
+<script src="/js/processes.js"></script>
+<script src="/js/network.js"></script>
+<script src="/js/files.js"></script>
+<script src="/js/alerts.js"></script>
+<script src="/js/ioc.js"></script>
+
+</body>
+</html>
