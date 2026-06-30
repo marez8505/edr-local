@@ -88,7 +88,7 @@ def create_app():
     socketio = SocketIO(
         app,
         cors_allowed_origins=[],          # no external origins
-        async_mode='eventlet',
+        async_mode='threading',
         logger=False,
         engineio_logger=False,
     )
