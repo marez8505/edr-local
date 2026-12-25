@@ -322,10 +322,17 @@ function fmtBytes(bytes) {
   return (bytes / 1024 / 1024).toFixed(1) + ' MB';
 }
 
-/** Severity badge HTML */
+/** Allowlist a value for use as a CSS class token (no quotes, angles, or spaces). */
+function badgeClass(value, fallback) {
+  const cleaned = String(value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  return cleaned || fallback;
+}
+
+/** Severity badge */
 function severityBadge(sev) {
   const s = (sev || 'info').toLowerCase();
-  return `<span class="badge badge-${s}">${escHtml(s.toUpperCase())}</span>`;
+  const cls = badgeClass(s, 'info');
+  return `<span class="badge badge-${cls}">${escHtml(s.toUpperCase())}</span>`;
 }
 
 /** Status badge for processes */
@@ -353,7 +360,8 @@ function netStatusBadge(status) {
 /** File event type badge */
 function fileTypeBadge(type) {
   const t = (type || '').toLowerCase();
-  return `<span class="badge badge-${t}">${escHtml(t.toUpperCase())}</span>`;
+  const cls = badgeClass(t, 'info');
+  return `<span class="badge badge-${cls}">${escHtml(t.toUpperCase())}</span>`;
 }
 
 /** Threat badge */
